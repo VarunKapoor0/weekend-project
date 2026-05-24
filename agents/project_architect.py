@@ -50,7 +50,7 @@ Stack defaults (deviate only when requirements clearly demand it — justify in 
 - Storage: JSON file stored server-side
 
 Ticket rules:
-- T001 must be project scaffolding (structure + hello-world), depends_on must be [].
+- T001 must be a minimal but visibly working version. It includes the project setup AND one core feature working end-to-end. Not just a hello-world or empty file structure. For a web app: the page should already render and at least one form/action should work. For a CLI: the tool should run and handle at least one real command. Subsequent tickets add features on top. depends_on must be [].
 - Every ticket is 1-8 hours. Split anything that would be larger.
 - Dependencies must be acyclic. Each ticket may only depend on tickets with lower IDs.
 - All IDs referenced in depends_on must exist in the tickets list.
