@@ -137,10 +137,19 @@ def _list_repo_files(workspace: Path) -> list[str]:
     )
 
 
+CONTEXT_EXTENSIONS = {
+    ".py", ".js", ".ts", ".jsx", ".tsx", ".html", ".css",
+    ".go", ".rs", ".java", ".rb", ".json", ".yml", ".yaml", ".toml",
+}
+
+
 def _read_context_files(workspace: Path, file_list: list[str]) -> dict[str, str]:
     # NOTE: For multi-ticket runs, consider truncating large files (e.g. head-100 + tail-100
     # lines) to avoid context bloat. For T001 (scaffolding), only README.md exists.
-    to_read = {f for f in file_list if f == "README.md" or f.endswith(".py")}
+    to_read = {
+        f for f in file_list
+        if f == "README.md" or Path(f).suffix in CONTEXT_EXTENSIONS
+    }
     result = {}
     for rel_path in sorted(to_read):
         full = workspace / rel_path
@@ -155,13 +164,17 @@ def _read_context_files(workspace: Path, file_list: list[str]) -> dict[str, str]
 
 def _build_system_prompt(plan) -> str:
     ts = plan.tech_stack
+    backend_line = f"- Backend: {ts.backend_framework}\n" if ts.backend_framework else ""
     return (
-        "You are implementing a single software ticket for a web application.\n\n"
+        "You are implementing a single software ticket.\n\n"
         "Tech stack (fixed — do not deviate):\n"
         f"- Language: {ts.language}\n"
-        f"- Backend: {ts.backend_framework or 'none'}\n"
+        + backend_line +
         f"- Frontend: {ts.frontend}\n"
         f"- Storage: {ts.storage}\n\n"
+        f"{ts.rationale}\n\n"
+        "Implement idiomatically using this stack, following the conventions of the "
+        "language and framework.\n\n"
         "Return a JSON object with exactly these fields:\n"
         "{\n"
         '  "file_modifications": [\n'
@@ -175,9 +188,6 @@ def _build_system_prompt(plan) -> str:
         "}\n\n"
         "Rules:\n"
         "- Full file content only — never partial updates or diffs\n"
-        "- Tailwind via CDN link only — no npm, no build step\n"
-        "- Vanilla JS only — no React, Vue, or other JS frameworks\n"
-        "- Data storage: server-side JSON file at data/todos.json\n"
         "- Stay strictly in scope — only the files this ticket requires\n"
         "- Return only the JSON object, no markdown fences, no explanation"
     )
