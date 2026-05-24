@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+
+# uv
+.uv/
+
+# Secrets
+.env
+.env.local
+*.env
+
+# Agent workspace (where the coding agent clones repos)
+.workspace/
+
+# Trace logs
+trace.jsonl
+*.trace.jsonl
+
+# Recordings (large, in their own dir per OBS config anyway)
+recordings/*.mp4
+recordings/*.mkv
+recordings/*.flv
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local notes (Varun)
+NOTES.md
+SCRATCH.md
