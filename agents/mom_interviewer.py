@@ -1,15 +1,11 @@
-import json
-import time
-from typing import Any, TypeVar
-
 import anthropic
-from pydantic import ValidationError
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Prompt
 
+from agents._llm import call_and_parse
 from agents._trace import timed_trace
-from agents.config import ANTHROPIC_API_KEY, ANTHROPIC_MODEL
+from agents.config import ANTHROPIC_API_KEY
 from agents.types import (
     DraftRequirementsDoc,
     PipelineHalted,
@@ -19,8 +15,6 @@ from agents.types import (
 
 console = Console()
 AGENT_NAME = "mom-interviewer"
-
-T = TypeVar("T")
 
 # ---------------------------------------------------------------------------
 # System prompts
@@ -82,54 +76,6 @@ Return only the JSON object. No markdown fences, no explanation.\
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _strip_fences(text: str) -> str:
-    """Remove markdown code fences if Claude wrapped the JSON in them."""
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        # Drop opening fence line and closing fence line
-        inner = lines[1:-1] if lines[-1].strip() == "```" else lines[1:]
-        text = "\n".join(inner).strip()
-    return text
-
-
-def _call_and_parse(
-    client: anthropic.Anthropic,
-    system: str,
-    messages: list[dict],
-    target_class: type[T],
-) -> T:
-    """Call Claude, parse the JSON response into target_class, retry once on failure."""
-    last_exc: Exception | None = None
-    for attempt in range(2):
-        response = client.messages.create(
-            model=ANTHROPIC_MODEL,
-            max_tokens=4096,
-            system=system,
-            messages=messages,
-        )
-        raw = response.content[0].text
-        text = _strip_fences(raw)
-        try:
-            data = json.loads(text)
-            return target_class.model_validate(data)  # type: ignore[attr-defined]
-        except (json.JSONDecodeError, ValidationError) as exc:
-            last_exc = exc
-            if attempt == 0:
-                messages = [
-                    *messages,
-                    {"role": "assistant", "content": raw},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Your response failed validation with this error:\n\n{exc}\n\n"
-                            "Fix the error and return only a valid JSON object, nothing else."
-                        ),
-                    },
-                ]
-    raise last_exc  # type: ignore[misc]
-
 
 def _display_requirements(doc: RequirementsDoc) -> None:
     """Render the full RequirementsDoc to the terminal."""
@@ -210,7 +156,7 @@ def run(state: ProjectState) -> ProjectState:
     ]
     draft_payload: dict = {}
     with timed_trace(AGENT_NAME, "draft", draft_payload):
-        draft = _call_and_parse(client, DRAFT_SYSTEM, first_messages, DraftRequirementsDoc)
+        draft = call_and_parse(client, DRAFT_SYSTEM, first_messages, DraftRequirementsDoc)
         draft_payload.update(draft.model_dump())
 
     console.print(
@@ -247,7 +193,7 @@ def run(state: ProjectState) -> ProjectState:
     ]
     final_payload: dict = {}
     with timed_trace(AGENT_NAME, "final", final_payload):
-        final_doc = _call_and_parse(client, FINAL_SYSTEM, second_messages, RequirementsDoc)
+        final_doc = call_and_parse(client, FINAL_SYSTEM, second_messages, RequirementsDoc)
         final_payload.update(final_doc.model_dump())
 
     # --- Display full doc and get confirmation ---
